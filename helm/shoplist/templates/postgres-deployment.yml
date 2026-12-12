@@ -21,6 +21,13 @@ spec:
           envFrom:
             - secretRef:
                 name: postgres-secret
+          resources:
+            requests:
+              cpu: {{ .Values.postgres.resources.requests.cpu | quote }}
+              memory: {{ .Values.postgres.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.postgres.resources.limits.cpu | quote }}
+              memory: {{ .Values.postgres.resources.limits.memory }}
           ports:
             - containerPort: 5432
           readinessProbe:
