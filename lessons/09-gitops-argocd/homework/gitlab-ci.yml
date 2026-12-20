@@ -1,0 +1,40 @@
+# gitlab-ci.yml - the lesson 8 pipeline, translated to GitLab CI (on paper only, not run)
+# In a real GitLab repository this file would be named .gitlab-ci.yml
+
+stages: [test, build]          # build starts only after all test jobs passed
+
+backend-test:
+  stage: test
+  image: python:3.11
+  script:
+    - python -m py_compile app/backend/*.py
+    - pip install -r app/backend/requirements.txt pytest
+    - cd app/backend && python -m pytest -v
+
+stats-syntax:
+  stage: test
+  image: node:20-alpine
+  script:
+    - for f in app/stats/*.js app/stats/test/*.js; do node --check "$f" || exit 1; done
+
+chart-lint:
+  stage: test
+  image:
+    name: alpine/helm:3
+    entrypoint: [""]
+  script:
+    - helm lint helm/shoplist
+
+build:
+  stage: build
+  image: docker:27
+  services: [docker:27-dind]   # Docker inside Docker
+  parallel:
+    matrix:
+      - SERVICE: [backend, stats, frontend]
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+    - IMAGE="$CI_REGISTRY_IMAGE/shoplist-$SERVICE"
+    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" "app/$SERVICE"
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:latest"
